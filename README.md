@@ -89,11 +89,16 @@ uv run ruff check src/     # Lint
 uv run mcp dev src/slack_mcp_server/server.py  # MCP Inspector
 ```
 
-## Upgrading: files:read
+## Upgrading scopes
 
-`get_file` needs the `files:read` user scope. Installations authorized before it was added keep
-working for every other tool; to read files, add `files:read` to the Slack app's User Token
-Scopes and run `slack_authenticate` again (or regenerate the `xoxp` token in direct token mode).
+Tokens authorized before these user scopes were added may lack them: `im:history`, `im:read`,
+`mpim:history`, `mpim:read` (DMs and group DMs in `get_channel_history`, `get_thread_replies` and
+`list_channels`) and `files:read` (`get_file`). Everything else keeps working; the server logs a
+warning listing the missing scopes, and the affected tools return a `missing_scope` message.
+
+- OAuth mode: add the scopes to the Slack app's User Token Scopes and run `slack_authenticate` again.
+- Direct token mode (`SLACK_USER_TOKEN`): add the scopes, click **Reinstall to Workspace** in
+  OAuth & Permissions and replace the `xoxp` token with the new one.
 
 `get_file` only sends the token to `https://*.slack.com`, following redirects by hand while they stay
 there. Files stored outside Slack (Google Drive, Dropbox) and native Slack documents (canvas, posts)

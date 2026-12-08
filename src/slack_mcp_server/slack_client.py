@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import logging
+
 from slack_sdk.web.async_client import AsyncWebClient
 
 from slack_mcp_server.auth.token_store import Installation, TokenStore
 from slack_mcp_server.config import ServerConfig
+from slack_mcp_server.scopes import missing_scopes
+
+logger = logging.getLogger(__name__)
 
 
 class SlackClientManager:
@@ -17,7 +22,20 @@ class SlackClientManager:
             return AsyncWebClient(token=self._config.user_token)
 
         installation = await self._resolve_workspace(team_id)
+        self._warn_missing_scopes(installation)
         return AsyncWebClient(token=installation.user_token)
+
+    def _warn_missing_scopes(self, installation: Installation) -> None:
+        # Tokens authorized before a scope was added keep working; only warn, never block.
+        if not installation.user_scopes:
+            return
+        missing = missing_scopes(installation.user_scopes, self._config.user_scopes)
+        if missing:
+            logger.warning(
+                "Slack token for team %s is missing scopes %s; run slack_authenticate again.",
+                installation.team_id,
+                ", ".join(missing),
+            )
 
     async def _resolve_workspace(self, team_id: str | None = None) -> Installation:
         if team_id:
