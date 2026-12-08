@@ -16,6 +16,7 @@ An MCP server that lets you interact with Slack from Claude Code or any MCP clie
 3. Add **User Token Scopes** (not bot scopes):
    - `channels:read`, `groups:read` — list channels
    - `channels:history`, `groups:history` — read channel history
+   - `im:read`, `mpim:read` — DM and group DM info
    - `im:history`, `mpim:history` — read DM and group DM history
    - `chat:write` — post messages
    - `search:read` — search messages
