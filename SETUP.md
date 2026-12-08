@@ -16,7 +16,7 @@
    - `reactions:write`, `reactions:read` — reactions
    - `users:read` — info de usuários
    - `files:read` — baixar arquivos compartilhados
-6. Clique em **Install to Workspace** → **Allow**
+6. Clique em **Install to Workspace** → **Allow** (se mudar os scopes depois, use **Reinstall to Workspace** e troque o token)
 7. Copie o **User OAuth Token** (`xoxp-...`) que aparece
 
 ## 2. Configurar no Claude Code
