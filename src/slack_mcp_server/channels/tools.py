@@ -1,6 +1,8 @@
 from mcp.server.fastmcp import Context, FastMCP
+from slack_sdk.errors import SlackApiError
 
 from slack_mcp_server.formatting import format_message, format_thread
+from slack_mcp_server.scopes import missing_scope_message
 from slack_mcp_server.slack_client import SlackClientManager
 
 
@@ -17,7 +19,9 @@ def register_channel_tools(mcp: FastMCP) -> None:
         Args:
             limit: Max number of channels to return (default 100).
             cursor: Pagination cursor for next page.
-            types: Comma-separated channel types (public_channel, private_channel).
+            types: Comma-separated channel types: public_channel, private_channel, im
+                (DMs) and mpim (group DMs). im and mpim need the im:read and mpim:read
+                user scopes.
         """
         app_ctx = ctx.request_context.lifespan_context
         manager = SlackClientManager(app_ctx["token_store"], app_ctx["config"])
@@ -81,7 +85,13 @@ def register_channel_tools(mcp: FastMCP) -> None:
         if latest:
             kwargs["latest"] = latest
 
-        response = await client.conversations_history(**kwargs)
+        try:
+            response = await client.conversations_history(**kwargs)
+        except SlackApiError as exc:
+            hint = missing_scope_message(exc)
+            if hint:
+                return f"Could not read {channel}: {hint}"
+            raise
         messages = response.get("messages", [])
 
         if not messages:
@@ -117,7 +127,13 @@ def register_channel_tools(mcp: FastMCP) -> None:
         if cursor:
             kwargs["cursor"] = cursor
 
-        response = await client.conversations_replies(**kwargs)
+        try:
+            response = await client.conversations_replies(**kwargs)
+        except SlackApiError as exc:
+            hint = missing_scope_message(exc)
+            if hint:
+                return f"Could not read {channel}: {hint}"
+            raise
         messages = response.get("messages", [])
 
         if not messages:

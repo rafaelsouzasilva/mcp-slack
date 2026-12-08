@@ -88,3 +88,67 @@ async def test_direct_token_ignores_db(token_store: TokenStore) -> None:
     # No installations in DB, but should still work
     client = await manager.get_client()
     assert client.token == "xoxp-direct"
+
+
+async def test_warns_on_missing_scopes(
+    token_store: TokenStore, caplog: pytest.LogCaptureFixture
+) -> None:
+    await token_store.save_installation(
+        Installation(
+            user_id="U1",
+            team_id="T1",
+            user_token="xoxp-old",
+            user_scopes="channels:read,channels:history,chat:write",
+        )
+    )
+
+    manager = SlackClientManager(token_store, _config(user_scopes="channels:read,im:history,files:read"))
+    with caplog.at_level("WARNING", logger="slack_mcp_server.slack_client"):
+        client = await manager.get_client()
+
+    assert client.token == "xoxp-old"
+    assert "im:history, files:read" in caplog.text
+    assert "slack_authenticate" in caplog.text
+
+
+async def test_no_warning_when_scopes_are_granted(
+    token_store: TokenStore, caplog: pytest.LogCaptureFixture
+) -> None:
+    await token_store.save_installation(
+        Installation(
+            user_id="U1",
+            team_id="T1",
+            user_token="xoxp-new",
+            user_scopes="channels:read,im:history,files:read",
+        )
+    )
+
+    manager = SlackClientManager(token_store, _config(user_scopes="channels:read,im:history,files:read"))
+    with caplog.at_level("WARNING", logger="slack_mcp_server.slack_client"):
+        await manager.get_client()
+
+    assert caplog.text == ""
+
+
+async def test_no_warning_without_saved_scopes(
+    token_store: TokenStore, caplog: pytest.LogCaptureFixture
+) -> None:
+    await token_store.save_installation(
+        Installation(user_id="U1", team_id="T1", user_token="xoxp-unknown")
+    )
+
+    manager = SlackClientManager(token_store, _config())
+    with caplog.at_level("WARNING", logger="slack_mcp_server.slack_client"):
+        await manager.get_client()
+
+    assert caplog.text == ""
+
+
+async def test_direct_token_mode_does_not_warn(
+    token_store: TokenStore, caplog: pytest.LogCaptureFixture
+) -> None:
+    manager = SlackClientManager(token_store, _config(user_token="xoxp-direct"))
+    with caplog.at_level("WARNING", logger="slack_mcp_server.slack_client"):
+        await manager.get_client()
+
+    assert caplog.text == ""

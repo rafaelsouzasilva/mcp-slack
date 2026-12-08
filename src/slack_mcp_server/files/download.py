@@ -13,6 +13,8 @@ import aiohttp
 from slack_sdk.errors import SlackApiError
 from slack_sdk.web.async_client import AsyncWebClient
 
+from slack_mcp_server.scopes import missing_scope_message
+
 DEFAULT_DOWNLOAD_DIR = Path.home() / "Downloads" / "slack-mcp"
 
 TEXT_EXTENSIONS = {
@@ -176,12 +178,10 @@ async def get_file_info(client: AsyncWebClient, file_id: str) -> dict:
     try:
         info = await client.files_info(file=file_id)
     except SlackApiError as exc:
+        hint = missing_scope_message(exc, default_scope="files:read")
+        if hint:
+            raise FileDownloadError(hint) from exc
         error = exc.response.get("error", "unknown_error")
-        if error == "missing_scope":
-            raise FileDownloadError(
-                "The token is missing the files:read scope: add it to the Slack app's "
-                "User Token Scopes and re-authenticate."
-            ) from exc
         raise FileDownloadError(f"Slack API error: {error}") from exc
     except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
         raise FileDownloadError(f"Network error while calling files.info: {exc!r}") from exc
